@@ -46,6 +46,14 @@ Both happy-path and messy-input safety checks were verified live against `src/mc
 - **Refund Request (`$650`, `action: refund`) → `my_tasks_hitl_approval` (`paused: true`):**
   ![MCP Inspector HITL approval result](./docs/mcp-hitl-approval.png)
 
+## Per-Tenant SQL Blueprint (`data-studio/`)
+
+Ready-to-import artifacts modeling an isolated per-tenant SQL database (e.g., Synthreo Pylon **Data Studio**):
+
+- [`data-studio/schema.sql`](./data-studio/schema.sql) — ANSI/PostgreSQL DDL for `sku_catalog` (deterministic product lookup), `processed_events` (`tenant_id:order_id` idempotency PK), and `exception_audit_log` (confidence scores, failure reasons, and HITL review status), plus 2 ready-to-run SQL Console queries.
+- [`data-studio/sku_catalog.csv`](./data-studio/sku_catalog.csv) — seed catalog aligned with active (`SKU-100`, `SKU-205`, `SKU-310`) and discontinued (`SKU-450`) SKUs.
+- [`data-studio/processed_events.seed.csv`](./data-studio/processed_events.seed.csv) — sample idempotency ledger rows matching all 3 verified live MCP Inspector paths (`auto_push`, `exception_queue`, `human_approval_gate`).
+
 ## Mapping to Multi-Tenant MSP AI Platforms
 
 - **Vault-Injected Auth:** Credentials never enter LLM prompts or sandboxes.

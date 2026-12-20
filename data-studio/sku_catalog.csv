@@ -1,0 +1,5 @@
+sku,description,unit_price_usd,active
+SKU-100,Industrial Pressure Sensor v2,125.00,true
+SKU-205,Hydraulic Control Valve 12mm,240.00,true
+SKU-310,Stainless Steel Manifold Kit,480.00,true
+SKU-450,Legacy Brass Fitting (Discontinued),35.00,false

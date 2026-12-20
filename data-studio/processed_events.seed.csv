@@ -1,0 +1,4 @@
+idempotency_key,tenant_id,order_id,route,status,attempts
+acme-mfg:ORD-2026,acme-mfg,ORD-2026,auto_push,completed,1
+acme-mfg:ORD-2027,acme-mfg,ORD-2027,exception_queue,pending_review,1
+acme-mfg:ORD-2028,acme-mfg,ORD-2028,human_approval_gate,awaiting_hitl,1

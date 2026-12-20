@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -172,4 +173,50 @@ test('MCP stdio server responds to initialize, tools/list, and tools/call', asyn
   const callPayload = JSON.parse(responses[2].result.content[0].text);
   assert.equal(callPayload.route, 'auto_push');
   assert.equal(callPayload.idempotencyKey, 'acme-mfg:ORD-77');
+});
+
+test('data-studio schema and sku_catalog.csv integrate cleanly with validateAndRouteOrder', () => {
+  const schemaPath = join(__dirname, '..', 'data-studio', 'schema.sql');
+  const csvPath = join(__dirname, '..', 'data-studio', 'sku_catalog.csv');
+
+  const schemaSql = readFileSync(schemaPath, 'utf8');
+  for (const table of ['sku_catalog', 'processed_events', 'exception_audit_log']) {
+    assert.match(schemaSql, new RegExp(`CREATE TABLE IF NOT EXISTS\\s+${table}\\b`));
+  }
+
+  const lines = readFileSync(csvPath, 'utf8').trim().split(/\r?\n/).slice(1);
+  const activeSkus = new Set(
+    lines
+      .map((line) => line.split(','))
+      .filter((cols) => cols[3]?.trim().toLowerCase() === 'true')
+      .map((cols) => cols[0].trim())
+  );
+
+  assert.ok(activeSkus.has('SKU-100'));
+  assert.ok(!activeSkus.has('SKU-450'));
+
+  const ok = validateAndRouteOrder(
+    {
+      tenantId: 'acme-mfg',
+      orderId: 'ORD-CSV-1',
+      confidence: 0.96,
+      totalUsd: 250,
+      items: [{ sku: 'SKU-100', qty: 2 }]
+    },
+    { catalogSkus: activeSkus }
+  );
+  assert.equal(ok.route, 'auto_push');
+
+  const discontinued = validateAndRouteOrder(
+    {
+      tenantId: 'acme-mfg',
+      orderId: 'ORD-CSV-2',
+      confidence: 0.96,
+      totalUsd: 70,
+      items: [{ sku: 'SKU-450', qty: 2 }]
+    },
+    { catalogSkus: activeSkus }
+  );
+  assert.equal(discontinued.route, 'exception_queue');
+  assert.ok(discontinued.reasons.some((r) => r.includes('SKU-450')));
 });
