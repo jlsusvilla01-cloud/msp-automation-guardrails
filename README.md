@@ -43,6 +43,8 @@ Both happy-path and messy-input safety checks were verified live against `src/mc
   ![MCP Inspector auto_push result](./docs/mcp-auto-push.png)
 - **Blurry PDF / Bad SKU (`confidence: 0.55`, `BAD-SKU`) → `exception_queue`:**
   ![MCP Inspector exception_queue result](./docs/mcp-exception-queue.png)
+- **Refund Request (`$650`, `action: refund`) → `my_tasks_hitl_approval` (`paused: true`):**
+  ![MCP Inspector HITL approval result](./docs/mcp-hitl-approval.png)
 
 ## Mapping to Multi-Tenant MSP AI Platforms
 
