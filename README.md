@@ -1,0 +1,42 @@
+# MSP Automation Guardrails
+
+Zero-dependency Node.js reference implementation demonstrating **production-safe guardrails** for multi-tenant MSP AI automation workflows (such as email-to-ERP order processing and PSA ticket triage).
+
+## Architecture Flow
+
+```mermaid
+flowchart LR
+  A["Inbound Email / PSA Webhook"] --> B{"Loop & Duplicate Filter"}
+  B -->|"bot_echo_loop / duplicate"| X["Skip Safely"]
+  B -->|"Valid Event"| C["Validate Schema & Catalog SKUs"]
+  C -->|"Blurry PDF / Bad SKU"| D["Exception Queue (Human Review)"]
+  C -->|"Refund / Delete / High Value"| E["Human Approval Gate (My Tasks)"]
+  C -->|"Clean Order"| F["ERP / PSA Push (Idempotency-Key + Backoff)"]
+  F -->|"Max Retries Hit (429/504)"| D
+```
+
+## Guardrails Included
+
+- **Webhook Loop Protection (`shouldSkipWebhookLoop`)** — blocks self-triggered bot echo events and duplicate `Idempotency-Key` deliveries before invoking any LLM.
+- **Strict Validation & Routing (`validateAndRouteOrder`)** — pushes clean, high-confidence orders straight through (`auto_push`), isolates bad SKUs or blurry scans (`exception_queue`), and pauses refunds, deletions, or high-value orders (`human_approval_gate`).
+- **Bounded Backoff Retries (`executeWithBackoff`)** — honors `Retry-After` on `429`, retries transient `502`/`503`/`504` with exponential backoff + jitter, preserves `Idempotency-Key`, and falls back to a dead-letter exception queue.
+- **Connector Contracts** — includes [`openapi.yaml`](./openapi.yaml) (OpenAPI 3.1.0 with vault-injected Bearer auth & `X-Tenant-Id`) and [`mcp-tools.json`](./mcp-tools.json) (least-privilege MCP tool schemas).
+
+## Quick Start
+
+```bash
+# Run the 4-scenario demo
+npm start
+
+# Run the unit test suite (Node built-in test runner)
+npm test
+
+# Launch MCP Inspector against the live stdio MCP server
+npx @modelcontextprotocol/inspector node src/mcp-server.mjs
+```
+
+## Mapping to Multi-Tenant MSP AI Platforms
+
+- **Vault-Injected Auth:** Credentials never enter LLM prompts or sandboxes.
+- **Tenant-Scoped Keys:** Every idempotency key is prefixed with `tenantId:` so client data never collides.
+- **Cost & Margin Safety:** Bounded retries + entry filters stop runaway loops from burning per-run spend caps.

@@ -1,0 +1,15 @@
+{
+  "name": "msp-automation-guardrails",
+  "version": "1.0.0",
+  "description": "Zero-dependency reference implementation of production guardrails for multi-tenant MSP AI automation workflows (idempotency, webhook echo-loop filtering, schema/SKU validation, exception queues, HITL approval gates, and exponential backoff with jitter).",
+  "type": "module",
+  "scripts": {
+    "start": "node src/demo.mjs",
+    "mcp": "node src/mcp-server.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

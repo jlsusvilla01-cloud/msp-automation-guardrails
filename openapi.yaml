@@ -1,0 +1,145 @@
+openapi: 3.1.0
+info:
+  title: MSP Automation Guardrails API
+  version: 1.0.0
+  description: >
+    Connector contract for multi-tenant MSP AI automation pipelines featuring
+    tenant isolation, idempotency protection, strict schema validation, and
+    human-in-the-loop approval routing.
+servers:
+  - url: https://api.example-msp.local
+    description: Sandbox connector endpoint
+security:
+  - bearerAuth: []
+paths:
+  /v1/orders/ingest:
+    post:
+      summary: Validate and route an extracted order payload
+      operationId: ingestOrder
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderPayload'
+      responses:
+        '200':
+          description: Routed cleanly (auto_push or human_approval_gate)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteDecision'
+        '422':
+          description: Validation failed; payload routed to exception queue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteDecision'
+        '429':
+          description: Rate limited — honor Retry-After header with bounded backoff
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+        '504':
+          description: Upstream ERP timeout — retry with same Idempotency-Key
+  /v1/psa/webhook:
+    post:
+      summary: Receive PSA ticket update events with echo-loop protection
+      operationId: receivePsaWebhook
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PsaWebhookEvent'
+      responses:
+        '200':
+          description: Event processed or safely skipped (bot_echo_loop / duplicate_event)
+        '429':
+          description: Rate limited — retry with exponential backoff
+        '504':
+          description: Upstream timeout — safe to retry with same Idempotency-Key
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Inject from isolated credential vault (never expose raw token to LLM prompts).
+  parameters:
+    TenantIdHeader:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      schema:
+        type: string
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+  schemas:
+    OrderItem:
+      type: object
+      required: [sku, qty]
+      properties:
+        sku:
+          type: string
+        qty:
+          type: integer
+          minimum: 1
+    OrderPayload:
+      type: object
+      required: [tenantId, orderId, confidence]
+      properties:
+        tenantId:
+          type: string
+        orderId:
+          type: string
+        action:
+          type: string
+          enum: [create_order, refund, delete]
+          default: create_order
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        totalUsd:
+          type: number
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+    RouteDecision:
+      type: object
+      required: [route]
+      properties:
+        route:
+          type: string
+          enum: [auto_push, exception_queue, human_approval_gate]
+        idempotencyKey:
+          type: string
+        reasons:
+          type: array
+          items:
+            type: string
+    PsaWebhookEvent:
+      type: object
+      required: [actorId, idempotencyKey, ticketId]
+      properties:
+        actorId:
+          type: string
+        idempotencyKey:
+          type: string
+        ticketId:
+          type: string
+        summary:
+          type: string

@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "2025-03-26",
+  "server": {
+    "name": "msp-automation-guardrails",
+    "version": "1.0.0",
+    "description": "Least-privilege MCP tool manifest for multi-tenant MSP order/ticket validation and HITL routing."
+  },
+  "tools": [
+    {
+      "name": "validate_order_payload",
+      "description": "Validates extracted order JSON against tenant catalog SKUs and confidence threshold before any ERP write.",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": ["tenantId", "orderId", "confidence", "items"],
+        "properties": {
+          "tenantId": { "type": "string" },
+          "orderId": { "type": "string" },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "totalUsd": { "type": "number", "minimum": 0 },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["sku", "qty"],
+              "properties": {
+                "sku": { "type": "string" },
+                "qty": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "route_to_exception_queue",
+      "description": "Places low-confidence or invalid-SKU payloads into a human review exception queue with failure reasons attached.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": ["tenantId", "orderId", "reasons"],
+        "properties": {
+          "tenantId": { "type": "string" },
+          "orderId": { "type": "string" },
+          "reasons": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    {
+      "name": "request_human_approval",
+      "description": "Pauses high-value or destructive actions (refunds, deletions) in a human-in-the-loop approval task before execution.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "requiresHumanApproval": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "required": ["tenantId", "orderId", "action", "summary"],
+        "properties": {
+          "tenantId": { "type": "string" },
+          "orderId": { "type": "string" },
+          "action": { "type": "string", "enum": ["refund", "delete", "high_value_order"] },
+          "totalUsd": { "type": "number", "minimum": 0 },
+          "summary": { "type": "string" }
+        }
+      }
+    }
+  ]
+}
