@@ -35,6 +35,15 @@ npm test
 npx @modelcontextprotocol/inspector node src/mcp-server.mjs
 ```
 
+## Verified Live MCP Inspector Runs
+
+Both happy-path and messy-input safety checks were verified live against `src/mcp-server.mjs` inside **MCP Inspector**:
+
+- **Clean Order (`confidence: 0.98`, `SKU-100`) → `auto_push`:**
+  ![MCP Inspector auto_push result](./docs/mcp-auto-push.png)
+- **Blurry PDF / Bad SKU (`confidence: 0.55`, `BAD-SKU`) → `exception_queue`:**
+  ![MCP Inspector exception_queue result](./docs/mcp-exception-queue.png)
+
 ## Mapping to Multi-Tenant MSP AI Platforms
 
 - **Vault-Injected Auth:** Credentials never enter LLM prompts or sandboxes.
